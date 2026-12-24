@@ -1,0 +1,6 @@
+Datum
+Includes taskbridge.py and requirements.txt from Google Research PLE, copyright 2026 Google LLC,
+https://github.com/google-research/ple/tree/40357c967e22240509792623c54ffd4a61e044d3/sample_submissions
+under Apache-2.0. The WebSocket bridge is unchanged. The installation stanza follows the PLE example.
+Documentation by Chibuikem Anele is offered under CC BY 4.0 (https://creativecommons.org/licenses/by/4.0/).
+This project is independent of Google and Kaggle.
