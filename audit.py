@@ -1,11 +1,10 @@
 """File integrity inspection. This source runs inside the task via python3 -c."""
 
-import ast
+import argparse
 import csv
 import json
-import sys
 import zipfile
-from pathlib import Path, PurePosixPath
+from pathlib import Path, PurePosixPath, PureWindowsPath
 from xml.etree import ElementTree as ET
 
 
@@ -13,11 +12,31 @@ def reject_constant(x):
     raise ValueError(x)
 
 
+def unique_keys(items):
+    result = {}
+    for key, value in items:
+        if key in result:
+            raise ValueError("duplicate JSON key " + key[:120])
+        result[key] = value
+    return result
+
+
+def validate_source(value, name):
+    if name.lower().endswith(".json"):
+        json.loads(value, parse_constant=reject_constant, object_pairs_hook=unique_keys)
+    else:
+        # ast.parse alone accepts constructs such as return outside a function.
+        compile(value, name, "exec", dont_inherit=True)
+
+
 def inspect(name, required=()):
     path = Path(name)
-    out = dict(path=name, errors=[], warnings=[])
+    out = dict(path=str(name), errors=[], warnings=[])
     bad, warn = out["errors"].append, out["warnings"].append
     try:
+        if path.is_symlink():
+            bad("symbolic link instead of a regular deliverable")
+            return out
         if not path.is_file():
             bad("missing or not a regular file")
             return out
@@ -37,10 +56,11 @@ def inspect(name, required=()):
                 out.update(count=len(names), sample=names[:20])
                 if not members or not any(i.file_size for i in members):
                     bad("archive has no content")
-                if len(names) != len(set(names)):
+                if len(names) != len(set(str(PurePosixPath(n)) for n in names)):
                     bad("duplicate names in archive")
                 if any(
                     PurePosixPath(s).is_absolute()
+                    or PureWindowsPath(s).drive
                     or ".." in PurePosixPath(s).parts
                     or "\\" in s
                     for s in names
@@ -52,8 +72,8 @@ def inspect(name, required=()):
                         bad("CRC failure: " + broken)
                 else:
                     warn("CRC scan skipped due to expanded size")
-                if ext == ".zip" and required:
-                    for key in required:
+                if ext == ".zip":
+                    for key in dict.fromkeys(required):
                         if key not in names:
                             bad("missing member " + key)
                             continue
@@ -65,10 +85,7 @@ def inspect(name, required=()):
                         ):
                             try:
                                 value = z.read(key).decode("utf-8-sig")
-                                if key.lower().endswith(".json"):
-                                    json.loads(value, parse_constant=reject_constant)
-                                else:
-                                    ast.parse(value)
+                                validate_source(value, key)
                             except (SyntaxError, ValueError) as exc:
                                 bad(f"invalid {key}: {str(exc)[:120]}")
                 if ext != ".zip":
@@ -136,10 +153,8 @@ def inspect(name, required=()):
             body = path.read_text(encoding="utf-8-sig")
             if not body.strip():
                 bad("blank")
-            if ext == ".py":
-                ast.parse(body)
-            elif ext == ".json":
-                json.loads(body, parse_constant=reject_constant)
+            if ext in (".py", ".json"):
+                validate_source(body, str(path))
             elif ext == ".csv":
                 widths = set()
                 with path.open(encoding="utf-8-sig", newline="") as stream:
@@ -154,6 +169,29 @@ def inspect(name, required=()):
     return out
 
 
+def main():
+    parser = argparse.ArgumentParser(
+        description="Reopen deliverables and print one JSON report per file."
+    )
+    parser.add_argument(
+        "files",
+        help='JSON map of output paths to required archive members, e.g. \'{"a.zip":["answer.json"]}\'',
+    )
+    args = parser.parse_args()
+    try:
+        files = json.loads(args.files)
+        if not isinstance(files, dict) or any(
+            not isinstance(items, list) or not all(isinstance(k, str) for k in items)
+            for items in files.values()
+        ):
+            raise ValueError(
+                "expected a JSON object mapping filenames to arrays of strings"
+            )
+    except ValueError as exc:
+        parser.error(str(exc))
+    for name, required in files.items():
+        print(json.dumps(inspect(name, required)), flush=True)
+
+
 if __name__ == "__main__":
-    for name, required in json.loads(sys.argv[1]).items():
-        print(json.dumps(inspect(name, required), ensure_ascii=False), flush=True)
+    main()

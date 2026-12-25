@@ -256,6 +256,7 @@ class Workbench:
         self.vision = True
         self.epoch = 0
         self.last_audit = ""
+        self.file_errors = []
         self.failures = 0
 
     def memory(self):
@@ -301,6 +302,7 @@ class Workbench:
         )
 
     async def inspect(self):
+        self.file_errors = []
         if not self.paths:
             return "No registered files. Register required outputs with issue, or verify requested app edits via app read-back."
         code = Path(__file__).with_name("audit.py").read_text()
@@ -308,10 +310,33 @@ class Workbench:
             "python3 -c "
             + shlex.quote(code)
             + " "
-            + shlex.quote(json.dumps(self.required))
+            + shlex.quote(json.dumps({p: self.required.get(p, []) for p in self.paths}))
         )
         r = await self.s.exec(cmd, 90)
         self.last_audit = clip(f"exit={r['exit_code']} {r['output']}", 12000)
+        # Parse the raw response before clipping it for the model. A partial
+        # bridge response must never become an all-clear.
+        seen = set()
+        for line in r["output"].splitlines():
+            try:
+                record = json.loads(line)
+                path, errors = record["path"], record["errors"]
+                if path not in self.paths or not isinstance(errors, list):
+                    continue
+                seen.add(path)
+                if errors:
+                    self.file_errors.append(
+                        path + " — " + clip(", ".join(map(str, errors)), 400)
+                    )
+            except (ValueError, TypeError, KeyError):
+                continue
+        if r["exit_code"] or r.get("truncated") or r.get("timed_out"):
+            self.file_errors.append(
+                "File audit incomplete. Run inspect and check the task shell."
+            )
+        for path in self.paths:
+            if path not in seen:
+                self.file_errors.append(path + " — no readable inspection result")
         stale = [
             k
             for k, v in self.checks.items()
@@ -378,9 +403,13 @@ class Workbench:
             self.notes[a["key"][:80]] = clip(a["value"], 2200)
             return "Saved"
         if name == "issue":
-            self.required[a["path"]] = [
-                s.strip() for s in a.get("members", "").splitlines() if s.strip()
-            ]
+            path = a["path"]
+            if not isinstance(path, str) or not path.strip() or path.endswith("/"):
+                raise ValueError("Register an individual output filename with issue.")
+            if "members" in a or path not in self.required:
+                self.required[path] = [
+                    s.strip() for s in a.get("members", "").splitlines() if s.strip()
+                ]
             self.paths[a["path"]] = clip(a["requirement"], 480)
             return "Registered. No file is created by this action."
         if name == "margin":
