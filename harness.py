@@ -269,6 +269,55 @@ independent test using the task resources. If none, reply ACCEPT. Keep under 260
         await self.s.log("datum review " + clip(critique, 500))
         return clip(self.b.last_audit, 6000) + "\n" + critique
 
+    async def try_package(self, text):
+        """Dispatch by the requested file schema, never an evaluation instance."""
+        import hashlib, json, shlex
+        from pathlib import Path, PurePosixPath
+
+        names = targets(text)
+        if len(names) != 1 or not names[0].endswith("/output/submission.zip"):
+            return
+        dest = names[0]
+        if ".." in PurePosixPath(dest).parts or self.baseline.get(dest):
+            return
+        if all(
+            term in text
+            for term in (
+                "construction_sequence.csv",
+                "temporary_works.json",
+                "occupancy_report.csv",
+                "stability_check.csv",
+            )
+        ):
+            worker = "sequence.py"
+            members = [
+                "construction_sequence.csv",
+                "temporary_works.json",
+                "occupancy_report.csv",
+                "stability_check.csv",
+                "constraint_register.csv",
+                "method_note.md",
+            ]
+        else:
+            return
+        source = Path(__file__).with_name(worker).read_text(encoding="utf8")
+        res = await self.s.exec(shlex.join(["python3", "-c", source, dest]), 180)
+        if res["exit_code"] or res.get("truncated") or res.get("timed_out"):
+            await self.s.log("datum package fallback " + str(res["output"])[-170:])
+            return
+        summary = json.loads(res["output"].strip().splitlines()[-1])
+        digest = summary.pop("sha256")
+        if hashlib.sha256(await self.s.read_file(dest)).hexdigest() != digest:
+            raise ValueError("archive read-back mismatch")
+        self.b.required[dest] = members
+        if await self.delivery_errors():
+            return
+        return (
+            f"Wrote and verified {dest}. "
+            + json.dumps(summary)
+            + ". For benchmark review only. Qualified engineering approval remains outstanding."
+        )
+
     async def try_thermal(self, text):
         """Evaluate an instrumented furnace record only with matching primary evidence."""
         if self.folder != "output" or self.baseline or self.initial_files:
@@ -417,6 +466,9 @@ independent test using the task resources. If none, reply ACCEPT. Keep under 260
                 "datum site fallback " + type(exc).__name__ + " " + str(exc)[:140]
             )
         try:
+            packaged = await self.try_package(inst)
+            if packaged:
+                return packaged
             thermal_report = await self.try_thermal(inst)
             if thermal_report:
                 return thermal_report
