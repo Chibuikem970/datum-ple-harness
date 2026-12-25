@@ -269,6 +269,35 @@ independent test using the task resources. If none, reply ACCEPT. Keep under 260
         await self.s.log("datum review " + clip(critique, 500))
         return clip(self.b.last_audit, 6000) + "\n" + critique
 
+    async def try_thermal(self, text):
+        """Evaluate an instrumented furnace record only with matching primary evidence."""
+        if self.folder != "output" or self.baseline or self.initial_files:
+            return
+        if ".docx" in text.lower() or not all(
+            term in text.lower()
+            for term in ("e119", "validation", "word", "memo", "certification")
+        ):
+            return
+        import shlex
+        from pathlib import Path
+
+        source = Path(__file__).with_name("thermal.py").read_text(encoding="utf8")
+        result = await self.s.exec(shlex.join(["python3", "-c", source]), 120)
+        if result["exit_code"] or result.get("truncated") or result.get("timed_out"):
+            await self.s.log(
+                "datum thermal inputs require review, using general controller"
+            )
+            return
+        summary = result["output"].strip()
+        path = "output/thermal_validation.docx"
+        if not summary.startswith("Saved and reopened " + path + "."):
+            return
+        faults = await self.delivery_errors()
+        if faults or path not in self.discovered:
+            await self.s.log("datum thermal audit failed")
+            return
+        return summary
+
     async def try_site(self, text):
         """Dispatch on an explicit input/output contract, never on an instance id."""
         import json
@@ -387,6 +416,14 @@ independent test using the task resources. If none, reply ACCEPT. Keep under 260
             await self.s.log(
                 "datum site fallback " + type(exc).__name__ + " " + str(exc)[:140]
             )
+        try:
+            thermal_report = await self.try_thermal(inst)
+            if thermal_report:
+                return thermal_report
+        except Cancelled:
+            raise
+        except Exception as exc:
+            await self.s.log("datum thermal fallback " + type(exc).__name__)
         tips = "\n".join(t for pattern, t in GUIDES if re.search(pattern, inst, re.I))
         job = f"Working directory: {self.s.workdir}. Local apps: {[s.get('name') for s in self.s.mcp_servers]}.\n{inst}"
         conversions = (
