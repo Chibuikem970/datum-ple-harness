@@ -1,10 +1,26 @@
 # Datum
 
-An engineering task harness for [PLE](https://github.com/google-research/ple). The default is one Google-sponsored Gemini 4 Neon endpoint. Software is licensed under Apache 2.0. See NOTICE for the upstream transport and documentation terms.
+Datum is a [PLE](https://github.com/google-research/ple) engineering agent. Before it reports completion, it checks what the next person will actually open. An early routing attempt said it had finished while the original 536-byte Python file was still on disk. That failure is the reason for the file checks below.
 
-## Start with an offline check
+![Plan reconstructed from the exported IFC, with the two search budgets compared](docs/site-plan.svg)
 
-The service uses Python 3.12. From the repository root, run the following in a temporary environment. Installing dependencies needs package access. The tests use synthetic inputs and loopback connections. No inference key, competition data or Docker is needed for these checks.
+## Check the submitted files
+
+[Open the design](artifacts/data-center-site-model/files/app/files/frontier__DCBim__p6_002/submission/model.ifc) · [Read the handoff](artifacts/data-center-site-model/final_message.md) · [Inspect the export manifest](artifacts/manifest.json)
+
+From a checkout of the commit listed on Kaggle, run this with Python 3.12. It works offline without installing packages, Docker, a model or a key.
+
+```sh
+python verify_export.py
+```
+
+The script checks each file against its recorded Git blob digest, reads the service routes inside the IFC and measures them again. Expect seven structures, three feeds, 257.62 weighted metres in phase one and 272.21 at full build. A missing file, a changed byte or a disagreement with the reported route totals gives a nonzero exit code. This checks internal consistency. Only the separate PLE evaluator checks the site against its full brief.
+
+**Development coverage** · 1 usable export out of 29. The site task scored 1.000 twice with the revised controller. Missing tasks count as zero. The official model in `submission.yaml` is Gemini 4 Neon. I have not run the sponsored endpoint. The public results below use local hardware and are separate from any competition score.
+
+## Test the controller and service
+
+The service uses Python 3.12. From the repository root, run the following in a temporary environment. Installing dependencies needs package access. The tests use the committed export, synthetic inputs and loopback connections. No inference key, competition data or Docker is needed for these checks.
 
     uv run --no-project --python 3.12 --with-requirements requirements.txt python -m unittest discover -s tests -v
     uv run --no-project --python 3.12 --with-requirements requirements.txt python tests/compare.py .
@@ -41,14 +57,39 @@ The [exported IFC model](artifacts/data-center-site-model/files/app/files/fronti
 | --- | --- | --- | ---: | ---: | ---: |
 | Original controller | Overhead routing | Qwen3 1.7B | — | 0.000 | — |
 | campus-one | Campus siting | Qwen3 1.7B | 1 | 1.000 | 311.6 |
-| campus-a, submitted | Campus siting | Qwen3 1.7B | 8,192 | 1.000 | 272.2 |
+| campus-a | Campus siting | Qwen3 1.7B | 8,192 | 1.000 | 272.2 |
 | campus-alt | Campus siting | SmolLM2 360M | 8,192 | 1.000 | 272.2 |
+| network-r3, submitted | Campus siting | Qwen3 1.7B | 8,192 | 1.000 | 272.2 |
+| network-r5, repeat | Campus siting | Qwen3 1.7B | 8,192 | 1.000 | 272.2 |
 
 The routing attempt ended with the starter script unchanged. It produced no usable artifact. In the new controller, `delivery.py` records the initial footprint of a single clearly identified deliverable. It compares the file at close and requests repair if the path is absent or unchanged. An ambiguous destination goes through the general tool and review loop. A separate transfer path handles narrow requests to copy a literal line or the single word returned by a named no-argument tool. A direct transfer succeeds only if the bytes read back match the requested text.
 
 For a compatible phased campus brief, `campus.py` reads parcel geometry, program areas, setbacks, environmental buffers and equipment properties at runtime. It searches a south-entry spine with a cross aisle, checks noise and screening over both phases, and ranks layouts by penalties and weighted route length. It writes footprints, real storeys, property sets and network topology into the supplied STEP template. No layout coordinates come from a stored solution. Its topology and clause parser are deliberately narrow. It uses conservative bounding rectangles around exclusions and assumes two halls, two buffered exclusion polygons and a rectangular parcel. Other cases can fall back to the model. A feasible output does not establish optimality.
 
-The recorded site runs used the original controller at [ef5e31b](https://github.com/Chibuikem970/datum-ple-harness/tree/ef5e31b761a23f7b4d2307d9d9a27507ede6d109). That version wrote the site solution before an optional advisory model call. All three runs completed without a usable review response. The revised solver reads the saved IFC network, checks its identifiers, feed graph and energization phases, and recomputes both weighted lengths directly from the exported routes. This replaces the advisory call for this structured case. Unsupported briefs still use the model. The earlier site grades cannot establish a performance gain for these revisions. The model comparison measures resilience of this path and cannot establish relative language-model reasoning quality. The mechanical grader used no LLM judge. The official submission selects Gemini 4 Neon. The original development runs used a local configuration and the Python files of that earlier revision. The generated manifest captures their file digests. Its base commit was 43e35e9cd7162ab6fdd67c79a34cb7d3cbb65854 with those changes still uncommitted. The optional trajectory is omitted from the public repository.
+The [original controller](https://github.com/Chibuikem970/datum-ple-harness/tree/ef5e31b761a23f7b4d2307d9d9a27507ede6d109) wrote a feasible file and then waited for optional advice. None of the three campus runs received a usable response. The [revised solver](https://github.com/Chibuikem970/datum-ple-harness/tree/5314dd97f4ea7a6f69ac1f9754366522abe48a5d) parses the saved service graph, checks its identifiers, feed connections and energization phases, then recomputes both costs from the route vertices. The two repeats at 8,192 candidates took 6 s and 12 s compared with 190 s for campus-a. All three IFC files matched byte for byte. These are observations on a shared two-CPU machine, with different background load. Removing the 180 s review timeout explains most of the difference. The revised path makes no inference call for this input, so it cannot rank the models. The site grader is mechanical.
+
+The submitted IFC and final message come from network-r3. The kit records the development configuration in the manifest. Subsequent changes added an independent furnace-report route, offline tests, reviewer tools and documentation, and restored the sponsored setting. The optional trajectory is omitted. The kit warns about the changed source and partial coverage.
+
+## What the two local models got wrong
+
+Given a short excerpt from each of the 29 public instructions, each model chose the outer deliverable type from ZIP, Python, IFC and other. I scored the raw choice and then used the same response with an override whenever the full instruction supplied one explicit destination. The override applied to 15 briefs. I took reference labels from the public deliverables list after inference.
+
+| Model | Raw | With path check | Prompt / generated tokens | Elapsed |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3 1.7B | 23/29 | 28/29 | 3,533 / 116 | 176.7 s |
+| SmolLM2 360M | 12/29 | 15/29 | 4,228 / 144 | 72.0 s |
+
+Both models chose ZIP for two briefs that actually asked for Python. The explicit path fixed those mistakes. For open-ended briefs the rule often abstains. Qwen3 still guessed ZIP on a permission-to-operate memo. This diagnostic tests one decision using 58 model calls. It cannot establish engineering accuracy, a full-task comparison, or the causal effect of the parser alone because the parser sees more of each brief.
+
+To repeat with Ollama serving both named models on localhost and an authorized dataset login, run from the kit directory. The output file must be new. The test uses seed 17, temperature zero, a 10-token generation cap and a fixed set of choices. It disables thinking on Qwen3. This script is independent of the submission service.
+
+    uv run python ../entry/tests/contracts.py . /tmp/datum-choices.jsonl --revision a10b6d1b56534e2b029615b9df903e13d0a20ad7
+
+## A document the reviewer can challenge
+
+The [thermal workflow](thermal.py) operates on a narrow family of paired time histories, certification records and QA procedures. It interpolates the maximum and the mean separately and computes the mean at the instant the maximum governs. It checks the record identifiers, wall proportions and dimensions, reads the uncertainty terms and writes a Word memo inside the task container. It reopens the saved document before completing the task. Unrecognized inputs go to the general controller. The section-image check compares line spacing only. It cannot establish material assignments or certify a model.
+
+On one public validation brief, the harness generated a three-page memo. The first point crossed at 131 min, compared with the certified 118 min. The signed error of +13 min exceeded the 11.8 min tolerance and the combined uncertainty of ±9 min. The local Qwen3 1.7B judge did not record a reward before the grading retry was interrupted. The memo is unscored and excluded from the submitted artifacts.
 
 ## Repeat the local experiment
 
@@ -59,7 +100,7 @@ In a disposable copy, set `model_api` to `openai-compatible/qwen3:1.7b` or `open
     MODEL_API_KEY=ollama uv run python eval/run.py ../entry --tasks data-center-site-model --trials 1 --attempts 1 --model-base-url http://127.0.0.1:11434/v1
     uv run python -m kit artifacts ../entry
 
-Use a fresh output directory for each run. Compare the exported files and the grader's `metrics.json` in the run directory. The local advisory cap was 180 seconds. Under the two-CPU development limit, running one evaluation at a time is preferable. The submitted runtime does not depend on Ollama.
+Use a fresh output directory for each run. Compare the exported files and the grader's `metrics.json` in the run directory. Under the two-CPU development limit, running one evaluation at a time is preferable. The submitted runtime does not depend on Ollama.
 
 ## Execution
 
@@ -84,7 +125,9 @@ When budget permits, one fresh call to the same model sees the assignment, summa
 
 File integrity, model judgments and self-written checks do not certify engineering correctness. Errors in source interpretation can survive every check. This project is for benchmark evaluation and is unsuitable for professional sign-off.
 
-Reference: Han et al., [PLE: Physical-Engineering’s Last Exam](https://arxiv.org/abs/2610.30537), 2026.
+Software is licensed under Apache 2.0. See NOTICE for the upstream transport and documentation terms.
+
+Han et al., [PLE: Physical-Engineering’s Last Exam](https://arxiv.org/abs/2610.30537), 2026.
 
 ## Numerical cross-checks
 

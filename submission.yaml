@@ -1,6 +1,5 @@
 name: datum-review
-model_api: openai-compatible/qwen3:1.7b
-model_base_url: https://llm.example.org/v1
+model_api: google-cloud/gemini-4-neon
 install: >-
   uv venv --python 3.12 /opt/harness/venv
   && uv pip install --python /opt/harness/venv/bin/python -r {src}/requirements.txt
