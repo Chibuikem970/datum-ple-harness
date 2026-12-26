@@ -42,7 +42,9 @@ def tie_heights(height, width, rise, p):
     first = math.floor(lever / rise + 0.5) * rise
     require(0 < first <= height and step > 0, "no practical restraint grid")
     levels = [first]
-    while height - levels[-1] > min(lever, limit):
+    # The repeat interval applies between ties. Above the last tie,
+    # the maximum projection is the permitted ratio times base width.
+    while height - levels[-1] > lever:
         extra = min(step, math.floor((height - levels[-1]) / rise) * rise)
         require(extra > 0, "no attachment within top restraint limit")
         levels.append(levels[-1] + extra)

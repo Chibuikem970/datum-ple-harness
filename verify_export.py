@@ -198,7 +198,7 @@ def frame_review(path, answer):
         f"  Frame  {len(plans)} lifts, {len(slots)} activities, finish day {stats['completion']}"
     )
     print(
-        f"  Peak   {max(crews.values())} crews and {max(hours.values()):.2f} crane hours per day"
+        f"  Peak   {max(crews.values())} crews and {max(hours.values()):.3f} crane hours per day"
     )
 
 

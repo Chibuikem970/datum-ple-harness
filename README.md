@@ -16,7 +16,7 @@ python verify_export.py
 
 The script checks each file against its recorded Git blob digest, reads the service routes inside the IFC and measures them again. Expect seven structures, three feeds, 257.62 weighted metres in phase one and 272.21 at full build. A missing file, a changed byte or a disagreement with the reported route totals gives a nonzero exit code. This checks internal consistency. Only the separate PLE evaluator checks the site against its full brief.
 
-**Development coverage** · 2 usable exports out of 29. The local replay gave the site 1.000 and the frame 0.7390. The mean is 0.059966. The site task scored 1.000 twice with the revised controller. Missing tasks count as zero. The official model in `submission.yaml` is Gemini 4 Neon. I have not run the sponsored endpoint. The public results below use local hardware and are separate from any competition score.
+**Development coverage** · 2 usable exports out of 29. The local replay gave the site 1.000 and the frame 0.7602. The mean is 0.060697. The site task scored 1.000 twice with the revised controller. Missing tasks count as zero. The official model in `submission.yaml` is Gemini 4 Neon. I have not run the sponsored endpoint. The public results below use local hardware and are separate from any competition score.
 
 ## Test the controller and service
 
@@ -51,7 +51,7 @@ To repeat the controlled comparison, keep this checkout and make a second worktr
 
 ## What the public runs show
 
-The [exported IFC model](artifacts/data-center-site-model/files/app/files/frontier__DCBim__p6_002/submission/model.ifc) passed 17 of 17 requirements on the public site task. The official kit scored it 1.000. Two of 29 public tasks have usable exports. The mean with 27 missing tasks is (1 + 0.7390) / 29 = 0.059966. This is a local development result. No hidden score is available.
+The [exported IFC model](artifacts/data-center-site-model/files/app/files/frontier__DCBim__p6_002/submission/model.ifc) passed 17 of 17 requirements on the public site task. The official kit scored it 1.000. Two of 29 public tasks have usable exports. The mean with 27 missing tasks is (1 + 0.7602) / 29 = 0.060697. This is a local development result. No hidden score is available.
 
 | Local run | Task | Configured model | Layouts | Score | Weighted length (m) |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -74,7 +74,13 @@ The submitted IFC and final message come from network-r3. The kit records the de
 
 [Download the generated package](artifacts/frame-extension-method/files/filesystem/field_eng__constructability_4d__blind/output/submission.zip) · [Read the reported resource limits](artifacts/frame-extension-method/final_message.md)
 
-The accepted package was produced by frame26b at 24d2abe with Qwen3 1.7B configured. The schedule and file verification ran without inference. The first run earned 0.3355. It counted nominal plank strength without the weight of the boards and left excessive clear gaps. The register also omitted two mandatory requirements. I changed the calculation to deduct board weight, fill the width with whole boards, check clearances and place ties on allowable horizontal members. I also made the activity list and revision precedence explicit and compared 500 candidate orders. With those changes together, the new package scored 0.7390. The tie elevation check still failed for two of 31 evaluated lifts. All other reported check families passed on those 31 lifts. The score change cannot be attributed to any single edit.
+![Schedule by construction zone and crane usage by day](docs/frame-calendar.svg)
+
+Across 14 zones, the three levels share a crane. The bars show when each zone is occupied. The busiest shift falls on day 179, when scheduled lifts use 9.735 of 10 hours. The last activity ends on day 194. The picture comes from the same ZIP as the verifier reads.
+
+To regenerate the figure, pass the exported ZIP to `python tests/calendar_plot.py /path/to/submission.zip > calendar.svg`.
+
+The exported package was produced by frame26c at 08d6806 with Qwen3 1.7B configured. The schedule and file verification ran without inference. The first run earned 0.3355. It counted nominal plank strength without the weight of the boards and left excessive clear gaps. The register also omitted two mandatory requirements. I changed the calculation to deduct board weight, fill the width with whole boards, check clearances and place ties on allowable horizontal members. I also made the activity list and revision precedence explicit and compared 500 candidate orders. With those changes together, the new package scored 0.7390. That run still failed the tie elevation check on two of 31 evaluated lifts. The spacing between successive ties and the allowed projection above the top tie are different limits. Applying them separately raised the score to 0.7602. Every reported constraint family passed across the 31 evaluated lifts. The cost objective still leaves room for improvement.
 
 The host has two CPUs. For this local run and replay, I used the kit’s `--tasks-dir` option with both CPU allocations in the frame task reduced from four to two. The project and grader files are unchanged. Use the original allocation where available. To reproduce the task run, substitute `frame-extension-method` in the local evaluation command below. For the saved outputs, run `uv run python eval/run.py --artifacts ../entry --trials 1` from the kit. No judge model is needed for either of these two exports.
 

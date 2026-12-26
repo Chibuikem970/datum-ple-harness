@@ -105,6 +105,17 @@ class Calendar(unittest.TestCase):
         with self.assertRaises(ValueError):
             tie_heights(50, 3, 25, p)
 
+    def test_wide_scaffold_top_projection(self):
+        p = dict(
+            height_to_base_ratio_limit=4,
+            tie_interval_narrow_ft=20,
+            tie_interval_wide_ft=26,
+        )
+        # 26 ft between tie levels and 28 ft of permitted top projection.
+        self.assertEqual(tie_heights(54, 7, 6.5, p), [26])
+        self.assertEqual(tie_heights(54.1, 7, 6.5, p), [26, 52])
+        self.assertEqual(tie_heights(80.5, 7, 6.5, p), [26, 52, 78])
+
     def test_handoff_checks_peak(self):
         folder = ROOT / "artifacts" / "frame-extension-method"
         if not folder.is_dir():
