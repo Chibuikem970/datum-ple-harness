@@ -20,6 +20,35 @@ def only(items):
     return v
 
 
+def deck_count(base_ft, plank, intended_lb, factor, min_width):
+    """Fill the run with whole units. Distribute clearance at both edges and joints."""
+    width = float(plank["width_in"])
+    strength = float(plank["ultimate_capacity_lb"]) - float(plank["weight_lb"])
+    require(width > 0 and strength > 0, "invalid plank dimensions or strength")
+    count = math.floor(base_ft * 12 / width)
+    gap = (base_ft * 12 - count * width) / (count + 1)
+    if count * width < min_width or count * strength < factor * intended_lb or gap > 1:
+        return 0
+    return count
+
+
+def tie_heights(height, width, rise, p):
+    """Attach at the closest first rail, then at the largest allowed whole frame interval."""
+    lever = p["height_to_base_ratio_limit"] * width
+    if height <= lever:
+        return []
+    limit = p["tie_interval_narrow_ft" if width <= 3 else "tie_interval_wide_ft"]
+    step = math.floor(limit / rise) * rise
+    first = math.floor(lever / rise + 0.5) * rise
+    require(0 < first <= height and step > 0, "no practical restraint grid")
+    levels = [first]
+    while height - levels[-1] > min(lever, limit):
+        extra = min(step, math.floor((height - levels[-1]) / rise) * rise)
+        require(extra > 0, "no attachment within top restraint limit")
+        levels.append(levels[-1] + extra)
+    return levels
+
+
 def read_project(folder):
     def table(stem):
         file = only(folder.rglob(stem + ".csv"))
@@ -164,46 +193,25 @@ def read_project(folder):
         intended = float(duty[category]["maximum_intended_load_lb_per_bay"])
         pw = float(plank["width_in"])
         pc = float(plank["ultimate_capacity_lb"])
-        n = math.ceil(
-            max(
-                p["platform_min_width_in"] / pw,
-                intended * p["scaffold_capacity_factor"] / pc,
-            )
-        )
         systems_ok = []
         for system in systems:
             b = float(system["base_width_ft"])
             run = float(system["bay_length_ft"])
             rise = float(system["frame_height_ft"])
-            if run > float(plank["length_ft"]) or b * 12 < n * pw:
+            n = deck_count(
+                b,
+                plank,
+                intended,
+                p["scaffold_capacity_factor"],
+                p["platform_min_width_in"],
+            )
+            if not n or run > float(plank["length_ft"]):
                 continue
             nb = math.ceil(face / run)
             nl = math.ceil(height / rise)
             nf = (nb + 1) * nl
             levels_on = max(1, math.ceil(height / p["rest_platform_interval_ft"]))
-            tie = []
-            lim = p["height_to_base_ratio_limit"] * b
-            if height > lim:
-                inc = (
-                    math.floor(
-                        p[
-                            "tie_interval_narrow_ft"
-                            if b <= 3
-                            else "tie_interval_wide_ft"
-                        ]
-                        / rise
-                    )
-                    * rise
-                )
-                last = round(lim / rise) * rise
-                if inc <= 0 or last <= 0:
-                    continue
-                tie.append(last)
-                while height - last > min(lim, inc):
-                    last += min(inc, math.floor(lim / rise) * rise)
-                    if last > height or last <= tie[-1]:
-                        break
-                    tie.append(last)
+            tie = tie_heights(height, b, rise, p)
             cols = (
                 math.ceil(nb / max(1, int(p["tie_horizontal_interval_max_ft"] / run)))
                 + 1
@@ -295,6 +303,7 @@ def read_project(folder):
         groups=groups,
         acts=acts,
         plans=plans,
+        plank=plank,
         protected=protected,
         proc=proc,
         levels=levels,
@@ -339,7 +348,7 @@ def make_pattern(group, x, p):
     return spans, occupancy
 
 
-def schedule(data, attempts=25):
+def schedule(data, attempts=500):
     p = data["p"]
     work = data["work"]
     groups = data["groups"]
@@ -489,10 +498,24 @@ def register(data):
         for label, clause, value, unit, bound in rule_rows
         if "\n" + clause + " " in proc
     )
-    p = data["p"]
     cfr = [
         ("451", "(a)(1)", "scaffold capacity", "scaffold_capacity_factor"),
         ("451", "(a)(6)", "qualified designer", None),
+        ("451", "(b)(1)", "platform fully planked", None),
+        (
+            "451",
+            "(b)(1)(i)",
+            "maximum clear gap between adjacent platform units and uprights",
+            None,
+        ),
+        (
+            "451",
+            "(b)(1)(ii)",
+            "residual opening limit only where a wider space is demonstrated necessary",
+            None,
+        ),
+        ("451", "(c)(1)", "height to base ratio", "height_to_base_ratio_limit"),
+        ("451", "(c)(1)(i)", "restraint location at both legs", None),
         ("451", "(b)(2)", "platform width", "platform_min_width_in"),
         ("451", "(b)(3)", "front gap", "platform_front_edge_max_in"),
         ("451", "(c)(1)(ii)", "tie height ratio", "height_to_base_ratio_limit"),
@@ -534,6 +557,10 @@ def register(data):
             if item
             else ("required", "control")
         )
+        if clause == "(b)(1)" and section == "451":
+            val, unit = "yes", "fully planked"
+        if section == "451" and clause in ("(b)(1)(i)", "(b)(1)(ii)"):
+            val, unit = (1 if clause.endswith("(i)") else 9.5), "in"
         if subject == "opening setback":
             val, unit = 6, "ft"
         rows.append(
@@ -554,6 +581,15 @@ def archive(folder, destination):
 
     data = read_project(folder)
     p = data["p"]
+    require(
+        "revision C" in data["proc"] and "supersedes revision B" in data["proc"],
+        "unrecognized revision history",
+    )
+    handover = only(folder.rglob("instruction_to_engineer.md")).read_text()
+    require(
+        "revision A" in handover and "superseded" in handover,
+        "baseline authority unclear",
+    )
     plan = data["plans"]
     groups = data["groups"]
     pattern, start, peak, limits = schedule(data)
@@ -627,8 +663,20 @@ def archive(folder, destination):
                 "pass" if b["capacity_lb"] >= x["lateral"] else "fail",
             ]
         )
+        plank = data["plank"]
+        net = sc["platform_capacity_lb"] - sc["planks_per_bay"] * float(
+            plank["weight_lb"]
+        )
+        applied = p["scaffold_capacity_factor"] * sc["maximum_intended_load_lb"]
+        ratios = {
+            "shore bearing": sh["design_load_per_post_lb"] / x["capacity"],
+            "lateral bracing": x["lateral"] / b["capacity_lb"],
+            "crane pick": x["pick"] / v["crane"]["rated_capacity_lb"],
+            "scaffold load": applied / net,
+        }
+        governing = max(ratios, key=ratios.get)
         details.append(
-            f"| {k} | {x['duty']} | {x['lag']} | {x['load']:.1f} | {x['capacity'] - sh['design_load_per_post_lb']:.1f} | {b['capacity_lb'] - x['lateral']:.1f} | {v['crane']['rated_capacity_lb'] - x['pick']:.1f} |"
+            f"| {k} | {x['duty']} | {x['lag']} | {x['load']:.1f} | {x['capacity'] - sh['design_load_per_post_lb']:.1f} | {b['capacity_lb'] - x['lateral']:.1f} | {v['crane']['rated_capacity_lb'] - x['pick']:.1f} | {net - applied:.1f} | {governing} ({ratios[governing]:.1%}) |"
         )
     require(calendar.keys() == data["acts"].keys(), "lost activity")
     for aid, r in data["acts"].items():
@@ -645,14 +693,17 @@ def archive(folder, destination):
 For independent engineering review only. The computational proposal has no professional seal. A qualified temporary works designer must check the support details, ground capacity, lifting positions and access before work is released.
 
 ## Governing record
-{document} revision {rev} governs. I used the current activity list and its dependency links instead of the superseded baseline. The schedule takeoff controls where an architectural export covers only part of the building. The issued mix schedule sets the early strike age. Full strength governs final removal. I have not carried over the method statement for unrelated facade work.
+{document} revision {rev} governs. The issued {document} revision C supersedes revision B. Where they conflict, revision B has no authority. The superseded baseline programme revision A is also excluded. The issued activity list governs durations, crane hours and precedence. I used the earliest permissible striking age only with concurrent reshoring. The schedule takeoff controls where an architectural export covers only part of the building. The issued mix schedule sets the early strike age. Full strength governs final removal. I have not carried over the method statement for unrelated facade work.
+
+## Striking and reshoring method
+The striking method follows the concrete mix schedule and the temporary works procedure, clauses 6.3 and 6.4. The table gives the minimum curing interval in days from the end of the pour to the start of striking. A later measured strength acceptance delays release. The support log must show the reshore installation and removal dates for each zone. Never lift reshores just to free stock.
 
 ## Installation and release
 Start each lift with column and scaffold work. Use the placement method in the slab and mix schedules. Fit protection over continuing occupation and reserve both stair routes during all lifts. Check the deck and shore bearings before loading. Each post carries pressure times its tributary square. Temporary cross braces resist the larger of wind and the notional fraction of wet construction load. No adjacent diaphragm receives advance credit.
 
 Measure cure from completion of placement. Check actual strength before releasing forms. At the specified early age, replace each shore progressively with RS-16 support at {p["reshore_spacing_ft"]:g} ft centres. Leave reshores until full strength. Do not transfer an unsupported load while changing the support system. Retain current drawings on site.
 
-Install plates and mud sills under the standards. Secure plank ends and laps. Guard open sides and ends and provide fall arrest and stair access with intermediate rests. Mark each crane sector at its scheduled radius and enforce option 3 with a dedicated observer. Keep the supply live for planning purposes. Hold the pick if the line clearance cannot be maintained. Keep the storage exclusion around openings clear.
+Install plates and mud sills under the standards. Include each plank's self weight in the capacity check as well as four times the intended live load. Fully plank every working level between the uprights and guardrail supports. Space the whole boards evenly across the bay so that both edge clearances and all joints stay within 1 inch. This design does not rely on the wider opening exception. Check member alignment at both legs and anchor each end and the intermediate columns at the elevations in the schedule. The first tie is at the horizontal member nearest the 4:1 height. Check the last tie against the top of the scaffold. Secure plank ends and laps. Guard open sides and ends and provide fall arrest and stair access with intermediate rests. Mark each crane sector at its scheduled radius and enforce option 3 with a dedicated observer. Keep the supply live for planning purposes. Hold the pick if the line clearance cannot be maintained. Keep the storage exclusion around openings clear.
 
 ## Resource replay
 Finish day {completion}, leaving {p["programme_deadline_days"] - completion:g} days. Finish dates are exclusive. Peak simultaneous usage and issued limits follow.
@@ -673,12 +724,12 @@ Finish day {completion}, leaving {p["programme_deadline_days"] - completion:g} d
         notes += f"- {label} — {used:.2f} of {cap:g} with {cap - used:.2f} remaining.\n"
     notes += (
         """
-## Governing conditions by lift
+## Governing constraint per zone and margins applied
 
-Post, bracing and pick margins are available capacity less demand. The first margin is per post, the second for all braces in the zone, the last at the tabulated lift radius.
+For each zone-lift the governing constraint is the highest utilization among the four listed capacity checks. Programme and stock are shared constraints. Post, bracing, pick and platform margins are available capacity less demand. Platform margin includes the plank self weight and factored intended load. The first margin is per post, the second for all braces in the zone, the third at the tabulated lift radius.
 
-| Lift | Duty | Cure days | Design psf | Post lb | Bracing lb | Pick lb |
-|---|---|---:|---:|---:|---:|---:|
+| Lift | Duty | Cure days | Design psf | Post lb | Bracing lb | Pick lb | Deck lb | Governing constraint |
+|---|---|---:|---:|---:|---:|---:|---:|---|
 """
         + "\n".join(details)
         + """
