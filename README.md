@@ -70,6 +70,28 @@ The [original controller](https://github.com/Chibuikem970/datum-ple-harness/tree
 
 The submitted IFC and final message come from network-r3. The kit records the development configuration in the manifest. Subsequent changes added an independent furnace-report route, offline tests, reviewer tools and documentation, and restored the sponsored setting. The optional trajectory is omitted. The kit warns about the changed source and partial coverage.
 
+## Construction sequencing
+
+A pour can fit the crane shift and still leave too little shoring for tomorrow. The scheduling routine in [sequence.py](sequence.py) reads issued activity, mix, equipment and geometry schedules. It searches different orders of work for a crew and resource calendar that preserves the required dependencies. It charges the shoring stock for both the formwork period and the remaining support during curing. It also tracks scaffold face length, laydown and access to stair cores. A missing input or an unsuccessful search returns control to the general tool loop.
+
+The fastest final completion and the lowest sum of finish dates need not coincide. The procedure charges four cost units per day for each lift until that lift finishes. The search therefore minimizes the sum first, using project completion as the tie-breaker. I varied only the number of candidate orders with seed 37. The following numbers are local calculations on the issued frame schedules. They exclude equipment costs.
+
+| Orders tried | Last finish, day | Sum of finish days | Time cost, units | Peak crane hours per day |
+| ---: | ---: | ---: | ---: | ---: |
+| 1 | 204 | 4,385 | 17,540 | 8.835 |
+| 8 | 200 | 4,220 | 16,880 | 9.950 |
+| **25 (default)** | **198** | **4,210** | **16,840** | **9.240** |
+| 100 | 201 | 4,177 | 16,708 | 9.490 |
+| 500 | 194 | 4,073 | 16,292 | 9.735 |
+
+At 25 orders the schedule covers 294 activities across 42 lifts. The tightest continuous resource was shoring, with just 10.8 ft² left out of 3,600 ft² on the busiest day. The 100-order schedule illustrates the tradeoff. It ends three days later but reduces aggregate time cost by 132 units. The 500-order result shows there is still room to improve. Each comparison starts a new search and leaves the issued package alone.
+
+To reproduce the table, pass the path to your authorized copy of the frame project under the task's `environment/filesystem/` directory. No grader, credentials or model calls are used by the comparison.
+
+    python tests/calendar_search.py /path/to/frame-project --orders 1 8 25 100 500
+
+The structural design assumptions and catalogue mappings are specific to supported project formats. Independent professional review is required. The search cannot certify safety or optimality.
+
 ## What the two local models got wrong
 
 Given a short excerpt from each of the 29 public instructions, each model chose the outer deliverable type from ZIP, Python, IFC and other. I scored the raw choice and then used the same response with an override whenever the full instruction supplied one explicit destination. The override applied to 15 briefs. I took reference labels from the public deliverables list after inference.

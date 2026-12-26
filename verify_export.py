@@ -79,6 +79,129 @@ def site_review(step, answer):
         )
 
 
+def frame_review(path, answer):
+    """Rebuild the calendar from the delivered CSV independently of the solver."""
+    from collections import defaultdict
+    import csv
+    from io import StringIO
+    from zipfile import ZipFile
+
+    expected = {
+        "construction_sequence.csv",
+        "temporary_works.json",
+        "occupancy_report.csv",
+        "stability_check.csv",
+        "constraint_register.csv",
+        "method_note.md",
+    }
+    with ZipFile(path) as archive:
+        require(
+            sorted(archive.namelist()) == sorted(expected), "archive contents differ"
+        )
+
+        def rows(name):
+            return list(
+                csv.DictReader(
+                    StringIO(archive.read(name + ".csv").decode("utf-8-sig"))
+                )
+            )
+
+        activities = rows("construction_sequence")
+        occupied = rows("occupancy_report")
+        stability = rows("stability_check")
+        plans = json.loads(archive.read("temporary_works.json"))["zone_lifts"]
+        require(
+            rows("constraint_register") and archive.read("method_note.md").strip(),
+            "missing supporting detail",
+        )
+    stats = json.JSONDecoder().raw_decode(answer[answer.index("{") :])[0]
+    require(
+        len(activities) == stats["activities"]
+        and len(plans) == len(occupied) == len(stability) == stats["lifts"],
+        "row counts differ",
+    )
+    slots = {}
+    hours = defaultdict(float)
+    crews = defaultdict(int)
+    grouped = defaultdict(list)
+    for r in activities:
+        aid = r["activity_id"]
+        start, finish = int(r["start_day"]), int(r["finish_day"])
+        duration = int(r["duration_days"])
+        crane = float(r["crane_hours"])
+        require(aid and aid not in slots, "repeated activity")
+        require(
+            0 <= start < finish < 100000 and finish - start == duration,
+            "invalid duration",
+        )
+        require(math.isfinite(crane) and crane >= 0, "invalid crane hours")
+        slots[aid] = start, finish
+        grouped[r["zone"], r["level"]].append(r)
+        for day in range(start, finish):
+            hours[day] += crane / duration
+            crews[day] += 1
+    for r in activities:
+        for prior in filter(None, r["predecessors"].split(";")):
+            require(
+                prior in slots and slots[prior][1] <= slots[r["activity_id"]][0],
+                "precedence violation",
+            )
+    for r in occupied:
+        group = grouped.pop((r["zone"], r["level"]), [])
+        by_op = {v["activity_type"]: v for v in group}
+        require(
+            len(group) == 7
+            and set(by_op) == {"COL", "SCAF", "SHOR", "RBAR", "POUR", "STRK", "SCST"},
+            "missing stage",
+        )
+        require(
+            int(r["occupied_from_day"]) == min(int(v["start_day"]) for v in group)
+            and int(r["occupied_to_day"]) == max(int(v["finish_day"]) for v in group),
+            "occupancy differs",
+        )
+        require(
+            int(r["shored_from_day"]) == int(by_op["SHOR"]["start_day"])
+            and int(r["shored_to_day"]) == int(by_op["STRK"]["finish_day"]),
+            "shoring differs",
+        )
+        require(
+            math.isclose(
+                sum(float(v["crane_hours"]) for v in group),
+                float(r["crane_hours_total"]),
+                abs_tol=0.00051,
+            ),
+            "crane total differs",
+        )
+    require(
+        not grouped
+        and set(plans)
+        == {v["zone_lift"] for v in occupied}
+        == {v["stage_id"] for v in stability},
+        "lifts differ",
+    )
+    for r in stability:
+        demand, capacity = float(r["demand_lb"]), float(r["capacity_lb"])
+        require(
+            0 <= demand <= capacity < math.inf and r["verdict"] == "pass",
+            "stability table inconsistent",
+        )
+    require(
+        max(end for _, end in slots.values()) == stats["completion"], "finish differs"
+    )
+    for i, value in enumerate([max(crews.values()), max(hours.values())]):
+        require(
+            math.isclose(value, stats["peak"][i], abs_tol=1e-6)
+            and value <= stats["limits"][i] + 1e-6,
+            "daily resource peak differs",
+        )
+    print(
+        f"  Frame  {len(plans)} lifts, {len(slots)} activities, finish day {stats['completion']}"
+    )
+    print(
+        f"  Peak   {max(crews.values())} crews and {max(hours.values()):.2f} crane hours per day"
+    )
+
+
 def review(base):
     meta = json.loads((base / "manifest.json").read_text())
     tasks = meta["tasks"]
@@ -103,6 +226,8 @@ def review(base):
             print("  Verified", path.name)
             if path.suffix.lower() == ".ifc":
                 site_review(path.read_text(), answer)
+            elif title == "frame-extension-method" and path.name == "submission.zip":
+                frame_review(path, answer)
     print(f"PASS    {len(tasks)} task export(s) match the local manifest.")
     print("This is an integrity check. Scoring requires the PLE evaluator.")
 
