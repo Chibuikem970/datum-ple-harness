@@ -9,7 +9,7 @@ import io
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
-from sequence import make_pattern, schedule
+from sequence import deck_count, make_pattern, schedule, tie_heights
 from verify_export import frame_review
 
 
@@ -80,6 +80,30 @@ class Calendar(unittest.TestCase):
             d["groups"][a]["COL"]["predecessors"] = b + ".SCST"
         with self.assertRaisesRegex(ValueError, "cyclic"):
             schedule(d)
+
+    def test_platform_self_weight_changes_capacity(self):
+        plank = dict(width_in=10, ultimate_capacity_lb=1000, weight_lb=65)
+        # Three planks have 3000 lb nominal capacity but weigh 195 lb.
+        self.assertEqual(deck_count(2.5, plank, 700, 4, 18), 3)
+        self.assertEqual(deck_count(2.5, plank, 710, 4, 18), 0)
+
+    def test_platform_width_is_not_enough(self):
+        plank = dict(width_in=9.5, ultimate_capacity_lb=1500, weight_lb=45)
+        # Three whole planks leave 7.5 inches across four spaces. No gap exception.
+        self.assertEqual(deck_count(3, plank, 750, 4, 18), 0)
+        self.assertEqual(deck_count(5, plank, 1750, 4, 18), 6)
+
+    def test_ties_follow_frames_and_protect_top(self):
+        p = dict(
+            height_to_base_ratio_limit=4,
+            tie_interval_narrow_ft=20,
+            tie_interval_wide_ft=26,
+        )
+        self.assertEqual(tie_heights(20, 5, 6.5, p), [])
+        self.assertEqual(tie_heights(53, 5, 6.5, p), [19.5, 45.5])
+        self.assertEqual(tie_heights(53, 3, 6.5, p), [13, 32.5, 52])
+        with self.assertRaises(ValueError):
+            tie_heights(50, 3, 25, p)
 
     def test_handoff_checks_peak(self):
         folder = ROOT / "artifacts" / "frame-extension-method"

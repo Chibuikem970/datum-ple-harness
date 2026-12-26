@@ -1,11 +1,11 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-26T08:14:49Z",
+  "created": "2026-12-26T08:22:35Z",
   "harness": {
     "name": "datum-review",
     "model_api": "openai-compatible/qwen3:1.7b",
-    "tree": "9224a8a0c0146416fac790fc6df30f9dfd31dd8b44129a3014364ff4f7e46b43",
+    "tree": "b76e728e820041882a057f09230248445f17a14b72e9de6fe515797b4cd4415a",
     "files": {
       ".gitattributes": "100644 6313b56c57848efce05faa7aa7e901ccfc2886ea",
       ".gitignore": "100644 5d34d749e08c1a1151920ce690b79bed0703e7fb",
@@ -19,7 +19,7 @@
       "harness.py": "100644 e679d1ec0d1550b4ccb925eaa14902442e343d5b",
       "network_check.py": "100644 dad0bce46acbd69fd07fedb2b637fbcf7b24118e",
       "requirements.txt": "100644 13ba6dbe5a230d71da63dd42ee49e86f580056dc",
-      "sequence.py": "100644 0c0bb7abdf021e25483da522c33bc2982a55d5ae",
+      "sequence.py": "100644 e030b2a91be15bd54dff521bcec48a69ad2aaba6",
       "serve.py": "100644 8dab5b130dcc2342fbd02e8b0b40bf3b5a84f5f3",
       "submission.yaml": "100644 5d986436262ed124e3b00e5368d9c2762d4ad45b",
       "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
@@ -34,7 +34,7 @@
       "verify_export.py": "100644 d5a48671ec033081e37acb9966dc9e8c23b927a4",
       "workbench.py": "100644 c8889afc7784a7d21d4845ef07df449e73457e27"
     },
-    "commit": "72a03464ba80ea10b9261352acaeb15e75d45107",
+    "commit": "24d2abe40bbc0925069c6a3a591422394010aa5c",
     "dirty": false
   },
   "tasks": {
@@ -53,16 +53,16 @@
       "skipped": []
     },
     "frame-extension-method": {
-      "run": "frame26a",
-      "trial": "frame-extension-method__vsRjvvC",
+      "run": "frame26b",
+      "trial": "frame-extension-method__4D4qGkN",
       "ended": "ok",
-      "reward": 0.3355,
-      "tree": "9224a8a0c0146416fac790fc6df30f9dfd31dd8b44129a3014364ff4f7e46b43",
+      "reward": 0.739,
+      "tree": "b76e728e820041882a057f09230248445f17a14b72e9de6fe515797b4cd4415a",
       "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
-        "filesystem/field_eng__constructability_4d__blind/output/submission.zip": "9203fe5007d301dac2fcd619c768bf930acf65be"
+        "filesystem/field_eng__constructability_4d__blind/output/submission.zip": "fef1917d4be081b22a0ad0c0e0c4d6ee38925ddf"
       },
-      "final_message": "c8078d610a0482373e32119ba730401beda348ae",
+      "final_message": "6f43f887dc37a6c163a75ca50b9b35fbc7b4e454",
       "deleted": [],
       "skipped": []
     }
