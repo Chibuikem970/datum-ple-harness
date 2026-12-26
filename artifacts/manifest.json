@@ -1,47 +1,68 @@
 {
   "format": 1,
   "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
-  "created": "2026-12-25T13:41:09Z",
+  "created": "2026-12-26T08:14:49Z",
   "harness": {
     "name": "datum-review",
     "model_api": "openai-compatible/qwen3:1.7b",
-    "tree": "3d2dcbfa0b5c7739a2611975cd2a74167e297a3c9c31b77416a471587178ad74",
+    "tree": "9224a8a0c0146416fac790fc6df30f9dfd31dd8b44129a3014364ff4f7e46b43",
     "files": {
       ".gitattributes": "100644 6313b56c57848efce05faa7aa7e901ccfc2886ea",
       ".gitignore": "100644 5d34d749e08c1a1151920ce690b79bed0703e7fb",
       "LICENSE": "100644 261eeb9e9f8b2b4b0d119366dda99c6fd7d35c64",
       "NOTICE": "100644 3e97ab78122e7e9ee7fc14d408ca8b8bd0030f56",
-      "README.md": "100644 bd02d2f99260fc7a0b12b74a6188ca2d04f67a8c",
+      "README.md": "100644 57070b6b809548b496f22bd2989719d92267d247",
       "audit.py": "100644 6e95f5f5e85d31ab60ed6a63a2cb88dc2f9326fb",
       "campus.py": "100644 5359ea4d2086bc4386491820e6283c37bba68016",
       "delivery.py": "100644 4cba05c03ffbe86ddbec4d4c3116ff27ef81ab83",
-      "harness.py": "100644 9757a71094b4abc1900739e9c096f31c7a9d5716",
+      "docs/site-plan.svg": "100644 605c53cde7c06046deb9a5703ab42ffb4bf0f466",
+      "harness.py": "100644 e679d1ec0d1550b4ccb925eaa14902442e343d5b",
       "network_check.py": "100644 dad0bce46acbd69fd07fedb2b637fbcf7b24118e",
       "requirements.txt": "100644 13ba6dbe5a230d71da63dd42ee49e86f580056dc",
+      "sequence.py": "100644 0c0bb7abdf021e25483da522c33bc2982a55d5ae",
       "serve.py": "100644 8dab5b130dcc2342fbd02e8b0b40bf3b5a84f5f3",
       "submission.yaml": "100644 5d986436262ed124e3b00e5368d9c2762d4ad45b",
       "taskbridge.py": "100644 26cc3d6cf8dbcaed859731ce9a6881f4ca8bfe40",
       "tests/compare.py": "100644 80ae3f692e940b6770f953b26b989dbaf96f05ee",
+      "tests/contracts.py": "100644 15b7feb837405d1bba10ec64aaca7f76e46b9a44",
       "tests/test_datum.py": "100644 1389c459c9c920cac1886dd13f5b5dc680c58692",
       "tests/test_delivery.py": "100644 4138549634e3fabc7389f079868c8e304dc673b5",
+      "tests/test_export.py": "100644 1f18155e722f745a62acf43c22544134f38fb369",
+      "tests/test_thermal.py": "100644 77d37db35cc195c07451899c5d050607727a497e",
       "tests/verify_service.py": "100644 634c7619d6071345e2001221a40742ac077aa877",
+      "thermal.py": "100644 007285628eff9b26700a500911729e86e7cdf1df",
+      "verify_export.py": "100644 d5a48671ec033081e37acb9966dc9e8c23b927a4",
       "workbench.py": "100644 c8889afc7784a7d21d4845ef07df449e73457e27"
     },
-    "commit": "5314dd97f4ea7a6f69ac1f9754366522abe48a5d",
+    "commit": "72a03464ba80ea10b9261352acaeb15e75d45107",
     "dirty": false
   },
   "tasks": {
     "data-center-site-model": {
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "run": "network-r3",
       "trial": "data-center-site-model__4tErJP7",
       "ended": "ok",
       "reward": 1.0,
       "tree": "3d2dcbfa0b5c7739a2611975cd2a74167e297a3c9c31b77416a471587178ad74",
-      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
       "files": {
         "app/files/frontier__DCBim__p6_002/submission/model.ifc": "37d5c8b34bd314459c782d5055d07d486c17f46a"
       },
       "final_message": "8589cd394908aa08652adeb38f54500739817a25",
+      "deleted": [],
+      "skipped": []
+    },
+    "frame-extension-method": {
+      "run": "frame26a",
+      "trial": "frame-extension-method__vsRjvvC",
+      "ended": "ok",
+      "reward": 0.3355,
+      "tree": "9224a8a0c0146416fac790fc6df30f9dfd31dd8b44129a3014364ff4f7e46b43",
+      "dev_set": "85ad6d96fbf76ee64d9fb6339b3bf342b07128a2ebadc0a10f008c95dac01a48",
+      "files": {
+        "filesystem/field_eng__constructability_4d__blind/output/submission.zip": "9203fe5007d301dac2fcd619c768bf930acf65be"
+      },
+      "final_message": "c8078d610a0482373e32119ba730401beda348ae",
       "deleted": [],
       "skipped": []
     }

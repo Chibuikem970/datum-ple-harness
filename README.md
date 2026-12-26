@@ -16,7 +16,7 @@ python verify_export.py
 
 The script checks each file against its recorded Git blob digest, reads the service routes inside the IFC and measures them again. Expect seven structures, three feeds, 257.62 weighted metres in phase one and 272.21 at full build. A missing file, a changed byte or a disagreement with the reported route totals gives a nonzero exit code. This checks internal consistency. Only the separate PLE evaluator checks the site against its full brief.
 
-**Development coverage** · 1 usable export out of 29. The site task scored 1.000 twice with the revised controller. Missing tasks count as zero. The official model in `submission.yaml` is Gemini 4 Neon. I have not run the sponsored endpoint. The public results below use local hardware and are separate from any competition score.
+**Development coverage** · 2 usable exports out of 29. The local replay gave the site 1.000 and the frame 0.3355. The mean is 0.046052. The site task scored 1.000 twice with the revised controller. Missing tasks count as zero. The official model in `submission.yaml` is Gemini 4 Neon. I have not run the sponsored endpoint. The public results below use local hardware and are separate from any competition score.
 
 ## Test the controller and service
 
@@ -51,7 +51,7 @@ To repeat the controlled comparison, keep this checkout and make a second worktr
 
 ## What the public runs show
 
-The [exported IFC model](artifacts/data-center-site-model/files/app/files/frontier__DCBim__p6_002/submission/model.ifc) passed 17 of 17 requirements on the public site task. The official kit scored it 1.000. One of 29 public tasks has a usable export. Counting missing tasks as zero gives 1/29 (0.03448). This is a local development result. No hidden score is available.
+The [exported IFC model](artifacts/data-center-site-model/files/app/files/frontier__DCBim__p6_002/submission/model.ifc) passed 17 of 17 requirements on the public site task. The official kit scored it 1.000. Two of 29 public tasks have usable exports. The mean with 27 missing tasks is (1 + 0.3355) / 29 = 0.046052. This is a local development result. No hidden score is available.
 
 | Local run | Task | Configured model | Layouts | Score | Weighted length (m) |
 | --- | --- | --- | ---: | ---: | ---: |
@@ -71,6 +71,14 @@ The [original controller](https://github.com/Chibuikem970/datum-ple-harness/tree
 The submitted IFC and final message come from network-r3. The kit records the development configuration in the manifest. Subsequent changes added an independent furnace-report route, offline tests, reviewer tools and documentation, and restored the sponsored setting. The optional trajectory is omitted. The kit warns about the changed source and partial coverage.
 
 ## Construction sequencing
+
+[Download the generated package](artifacts/frame-extension-method/files/filesystem/field_eng__constructability_4d__blind/output/submission.zip) · [Read the reported resource limits](artifacts/frame-extension-method/final_message.md)
+
+The kit exported this package from frame26a at 72a0346 with Qwen3 1.7B configured. The schedule and file verification ran without inference. The package earned 0.3355 in the task run and again in a separate replay. The register omitted explicit entries for full planking and the height to base ratio. The verifier also flagged platform capacity, decking gaps, ties and the method note. The resource and sequence checks passed. This result is partial credit.
+
+The host has two CPUs. For this local run and replay, I used the kit’s `--tasks-dir` option with both CPU allocations in the frame task reduced from four to two. The project and grader files are unchanged. Use the original allocation where available. To reproduce the task run, substitute `frame-extension-method` in the local evaluation command below. For the saved outputs, run `uv run python eval/run.py --artifacts ../entry --trials 1` from the kit. No judge model is needed for either of these two exports.
+
+The offline verification script reads the six files in the exported ZIP, checks activity dependencies and occupancy, and recalculates peak crane and crew demand. It does not evaluate the scaffold design.
 
 A pour can fit the crane shift and still leave too little shoring for tomorrow. The scheduling routine in [sequence.py](sequence.py) reads issued activity, mix, equipment and geometry schedules. It searches different orders of work for a crew and resource calendar that preserves the required dependencies. It charges the shoring stock for both the formwork period and the remaining support during curing. It also tracks scaffold face length, laydown and access to stair cores. A missing input or an unsuccessful search returns control to the general tool loop.
 
